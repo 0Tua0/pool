@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arcade Pool</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;background:#0a0a0f;font-family:'Rajdhani',sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+
+/* ── SCANLINES ── */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.04) 3px,rgba(0,0,0,0.04) 4px)}
+
+/* ══════════════ MAIN MENU ══════════════ */
+#menu{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  background:radial-gradient(ellipse at 50% 30%,rgba(0,60,100,0.55) 0%,transparent 65%),
+             radial-gradient(ellipse at 80% 80%,rgba(80,0,100,0.3) 0%,transparent 55%),#0a0a0f}
+#menu.hidden{display:none}
+.menu-title{font-family:'Orbitron',sans-serif;font-size:3.5rem;font-weight:900;letter-spacing:0.2em;
+  background:linear-gradient(90deg,#00f5ff,#ff00aa,#ffd700,#00f5ff);background-size:300%;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:shift 4s linear infinite;filter:drop-shadow(0 0 30px rgba(0,245,255,0.5));margin-bottom:6px}
+@keyframes shift{0%{background-position:0%}100%{background-position:300%}}
+.menu-sub{color:rgba(0,245,255,0.4);font-size:0.75rem;letter-spacing:0.5em;text-transform:uppercase;margin-bottom:48px}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:600px;margin-bottom:32px}
+.mode-card{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);border-radius:12px;
+  padding:22px 20px;cursor:pointer;transition:all 0.2s;text-align:left;position:relative;overflow:hidden}
+.mode-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity 0.2s;
+  background:linear-gradient(135deg,rgba(0,245,255,0.08),transparent)}
+.mode-card:hover{border-color:rgba(0,245,255,0.5);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,245,255,0.15)}
+.mode-card:hover::before{opacity:1}
+.mode-icon{font-size:2rem;margin-bottom:8px}
+.mode-name{font-family:'Orbitron',sans-serif;font-size:0.9rem;font-weight:700;color:#e0f8ff;letter-spacing:0.1em;margin-bottom:4px}
+.mode-desc{font-size:0.75rem;color:rgba(255,255,255,0.35);line-height:1.5}
+.mode-badge{position:absolute;top:10px;right:10px;font-size:0.55rem;letter-spacing:0.15em;
+  padding:2px 8px;border-radius:10px;font-weight:700;text-transform:uppercase}
+.badge-hot{background:rgba(255,80,0,0.2);color:#ff6633;border:1px solid rgba(255,80,0,0.4)}
+.badge-new{background:rgba(57,255,20,0.15);color:#39ff14;border:1px solid rgba(57,255,20,0.35)}
+.menu-footer{font-size:0.65rem;color:rgba(255,255,255,0.15);letter-spacing:0.2em;text-transform:uppercase}
+
+/* ══════════════ GAME LAYOUT ══════════════ */
+#game{display:none;flex-direction:column;align-items:center;width:100%;height:100%;padding:8px 0 6px}
+#game.show{display:flex}
+
+/* HUD */
+#hud{display:flex;align-items:stretch;width:960px;margin-bottom:7px;
+  background:rgba(8,12,22,0.95);border:1px solid rgba(0,245,255,0.15);border-radius:8px;overflow:hidden;
+  box-shadow:0 0 25px rgba(0,0,0,0.8),inset 0 1px 0 rgba(0,245,255,0.08)}
+.pp{flex:1;padding:9px 14px;display:flex;flex-direction:column;gap:4px;position:relative;transition:background 0.3s}
+.pp.active{background:rgba(0,245,255,0.05)}
+.pp.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,#00f5ff,transparent);animation:scanB 2s linear infinite}
+@keyframes scanB{0%{opacity:0.4;background-position:-100% 0}100%{opacity:0.9;background-position:100% 0}}
+#p2panel{border-left:1px solid rgba(0,245,255,0.1)}
+.pp-label{font-size:0.58rem;letter-spacing:0.35em;text-transform:uppercase;color:rgba(0,245,255,0.4);display:flex;align-items:center;gap:6px}
+.dot{width:5px;height:5px;border-radius:50%;display:inline-block;transition:opacity 0.3s}
+.dot1{background:#00f5ff;box-shadow:0 0 6px #00f5ff}
+.dot2{background:#ff00aa;box-shadow:0 0 6px #ff00aa}
+.pp-name{font-family:'Orbitron',sans-serif;font-size:0.82rem;font-weight:700;color:#e0f8ff;display:flex;align-items:center;gap:7px}
+.ptype{font-size:0.52rem;letter-spacing:0.12em;padding:2px 7px;border-radius:10px;font-family:'Rajdhani',sans-serif;font-weight:600;text-transform:uppercase}
+.pt-s{background:rgba(0,245,255,0.12);color:#00f5ff;border:1px solid rgba(0,245,255,0.3)}
+.pt-t{background:rgba(255,0,170,0.12);color:#ff00aa;border:1px solid rgba(255,0,170,0.3)}
+.pt-u{background:rgba(255,215,0,0.07);color:#ffd700;border:1px solid rgba(255,215,0,0.2)}
+.rack{display:flex;gap:3px;flex-wrap:wrap;min-height:16px;align-items:center}
+.pslots{display:flex;gap:4px;align-items:center;margin-top:3px;flex-wrap:wrap}
+.ps{
+  display:flex;align-items:center;gap:5px;
+  padding:3px 8px 3px 5px;border-radius:6px;
+  border:1px solid rgba(255,255,255,0.12);
+  background:rgba(255,255,255,0.03);
+  cursor:pointer;transition:all 0.18s;position:relative;
+  font-size:11px;color:rgba(255,255,255,0.7);
+  white-space:nowrap;user-select:none;
+}
+.ps-icon{font-size:14px;line-height:1}
+.ps-name{font-family:'Orbitron',sans-serif;font-size:0.5rem;font-weight:700;letter-spacing:0.05em}
+.ps:hover{transform:translateY(-1px);filter:brightness(1.3)}
+.ps:hover::after{content:attr(data-tip);position:absolute;bottom:115%;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,0.96);border:1px solid #ffd700;color:#fff;font-size:10px;padding:5px 9px;
+  border-radius:4px;white-space:nowrap;z-index:30;pointer-events:none;font-family:'Rajdhani',sans-serif;font-weight:600}
+.ps.active-pu{animation:puPulse 0.8s ease-in-out infinite}
+@keyframes puPulse{0%,100%{box-shadow:0 0 8px currentColor,0 0 0px #fff}50%{box-shadow:0 0 22px currentColor,0 0 6px #fff}}
+.ps.used{opacity:0.25;cursor:default;filter:grayscale(1)}
+
+#chud{min-width:180px;padding:9px 12px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;border-left:1px solid rgba(0,245,255,0.1);border-right:1px solid rgba(0,245,255,0.1)}
+#smsg{font-family:'Orbitron',sans-serif;font-size:0.82rem;font-weight:700;color:#ffd700;
+  text-align:center;text-shadow:0 0 12px rgba(255,215,0,0.5)}
+#tlbl{font-size:0.58rem;letter-spacing:0.22em;text-transform:uppercase;color:rgba(255,255,255,0.22);text-align:center}
+#fmsg{font-size:0.62rem;color:#ff4466;text-align:center;min-height:12px;font-weight:700;
+  text-shadow:0 0 8px rgba(255,50,80,0.7)}
+#pmsg{font-size:0.58rem;color:#39ff14;text-align:center;min-height:12px;letter-spacing:0.1em;
+  text-shadow:0 0 8px rgba(57,255,20,0.6)}
+
+/* TIMER bar for time-attack */
+#timer-bar-wrap{width:100%;height:4px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;margin-top:2px}
+#timer-bar{height:100%;background:linear-gradient(90deg,#39ff14,#ffd700,#ff4466);transition:width 0.1s linear;width:100%}
+
+/* CANVAS */
+#table-wrap{position:relative}
+canvas{display:block;cursor:crosshair}
+
+/* CONTROLS */
+#ctrl{display:flex;align-items:center;gap:12px;width:960px;margin-top:7px;
+  background:rgba(8,12,22,0.95);border:1px solid rgba(0,245,255,0.15);border-radius:8px;padding:9px 16px;
+  box-shadow:0 0 20px rgba(0,0,0,0.7)}
+#ctrl label{font-size:0.58rem;letter-spacing:0.28em;text-transform:uppercase;color:rgba(0,245,255,0.45);white-space:nowrap}
+#pslider{flex:1;-webkit-appearance:none;height:4px;border-radius:2px;outline:none;cursor:pointer;
+  background:linear-gradient(to right,#003a1a,#39ff14)}
+#pslider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:radial-gradient(#fff 30%,#00f5ff);border:2px solid #0a0a0f;box-shadow:0 0 8px #00f5ff;cursor:pointer}
+#pdsp{font-family:'Orbitron',sans-serif;font-size:0.95rem;color:#39ff14;min-width:26px;text-align:center;text-shadow:0 0 7px #39ff14}
+.cb{padding:6px 16px;border-radius:6px;font-family:'Orbitron',sans-serif;font-size:0.68rem;
+  letter-spacing:0.08em;cursor:pointer;transition:all 0.15s;font-weight:700;border:none}
+#sbtn{background:linear-gradient(135deg,#00c8ff,#0044aa);color:#fff;border:1px solid #00f5ff;
+  box-shadow:0 0 12px rgba(0,200,255,0.35)}
+#sbtn:hover{box-shadow:0 0 22px rgba(0,200,255,0.7);transform:translateY(-1px)}
+#mbtn{background:transparent;border:1px solid rgba(255,0,170,0.35);color:rgba(255,0,170,0.7)}
+#mbtn:hover{border-color:#ff00aa;color:#ff00aa;box-shadow:0 0 10px rgba(255,0,170,0.25)}
+
+/* WIN OVERLAY */
+#woverlay{display:none;position:fixed;inset:0;z-index:300;align-items:center;justify-content:center;
+  flex-direction:column;gap:16px;background:rgba(0,0,0,0.87);backdrop-filter:blur(10px)}
+#woverlay.show{display:flex}
+#woverlay h2{font-family:'Orbitron',sans-serif;font-size:2.4rem;font-weight:900;letter-spacing:0.12em;text-align:center;
+  background:linear-gradient(90deg,#00f5ff,#ff00aa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  filter:drop-shadow(0 0 25px rgba(0,245,255,0.5))}
+#woverlay p{color:rgba(255,255,255,0.4);font-size:0.8rem;letter-spacing:0.2em;text-transform:uppercase;text-align:center}
+#wstats{color:rgba(0,245,255,0.55);font-size:0.7rem;letter-spacing:0.12em}
+.wbtn{padding:11px 32px;border-radius:6px;font-family:'Orbitron',sans-serif;font-size:0.85rem;font-weight:700;
+  letter-spacing:0.1em;cursor:pointer;transition:all 0.18s;border:none}
+.wbtn-play{background:linear-gradient(135deg,#00f5ff,#0044aa);color:#fff;box-shadow:0 0 25px rgba(0,245,255,0.4)}
+.wbtn-play:hover{filter:brightness(1.2);transform:scale(1.04)}
+.wbtn-menu{background:transparent;border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5)}
+.wbtn-menu:hover{border-color:#fff;color:#fff}
+.wbtn-row{display:flex;gap:12px}
+
+/* TOAST */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+  background:rgba(5,10,20,0.96);border:1px solid #00f5ff;border-radius:20px;
+  padding:7px 20px;font-family:'Orbitron',sans-serif;font-size:0.7rem;color:#00f5ff;
+  letter-spacing:0.1em;z-index:400;opacity:0;transition:opacity 0.25s;pointer-events:none;
+  box-shadow:0 0 18px rgba(0,245,255,0.25)}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- ══ MAIN MENU ══ -->
+<div id="menu">
+  <div class="menu-title">ARCADE POOL</div>
+  <div class="menu-sub">Choose Your Game Mode</div>
+  <div class="mode-grid">
+    <div class="mode-card" onclick="startGame('8ball')">
+      <span class="mode-badge badge-hot">HOT</span>
+      <div class="mode-icon">🎱</div>
+      <div class="mode-name">8-BALL</div>
+      <div class="mode-desc">Classic 2-player 8-ball. Pocket all your balls then sink the 8. Power-ups spawn on the table.</div>
+    </div>
+    <div class="mode-card" onclick="startGame('9ball')">
+      <span class="mode-badge badge-new">NEW</span>
+      <div class="mode-icon">🔢</div>
+      <div class="mode-name">9-BALL</div>
+      <div class="mode-desc">Must always hit the lowest numbered ball first. Sink the 9-ball on any legal shot to win.</div>
+    </div>
+    <div class="mode-card" onclick="startGame('trickshot')">
+      <div class="mode-icon">⚡</div>
+      <div class="mode-name">TRICK SHOT</div>
+      <div class="mode-desc">Score points by pocketing balls in style. Combos, banks & skill shots multiply your score.</div>
+    </div>
+    <div class="mode-card" onclick="startGame('timeattack')">
+      <div class="mode-icon">⏱️</div>
+      <div class="mode-name">TIME ATTACK</div>
+      <div class="mode-desc">1 player. Pocket all 15 balls as fast as possible. Beat the clock for a high score.</div>
+    </div>
+  </div>
+  <div class="menu-footer">Click a mode to begin · Mouse to aim · Click to shoot</div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="game">
+  <div id="hud">
+    <div class="pp active" id="p1panel">
+      <div class="pp-label"><span class="dot dot1" id="d1"></span>PLAYER ONE</div>
+      <div class="pp-name" id="p1name">P1 <span class="ptype pt-u" id="p1badge">—</span></div>
+      <div class="rack" id="p1rack"></div>
+      <div class="pslots" id="p1slots"></div>
+    </div>
+    <div id="chud">
+      <div id="smsg">BREAK!</div>
+      <div id="tlbl">Player 1's Turn</div>
+      <div id="timer-bar-wrap" style="display:none"><div id="timer-bar"></div></div>
+      <div id="pmsg"></div>
+      <div id="fmsg"></div>
+    </div>
+    <div class="pp" id="p2panel">
+      <div class="pp-label"><span class="dot dot2" id="d2" style="opacity:0"></span>PLAYER TWO</div>
+      <div class="pp-name" id="p2name">P2 <span class="ptype pt-u" id="p2badge">—</span></div>
+      <div class="rack" id="p2rack"></div>
+      <div class="pslots" id="p2slots"></div>
+    </div>
+  </div>
+  <div id="table-wrap">
+    <canvas id="c"></canvas>
+  </div>
+  <div id="ctrl">
+    <label>POWER</label>
+    <input type="range" id="pslider" min="3" max="28" value="13" step="1">
+    <span id="pdsp">13</span>
+    <button class="cb" id="sbtn">▶ SHOOT</button>
+    <button class="cb" id="mbtn">↩ MENU</button>
+  </div>
+</div>
+
+<div id="woverlay">
+  <h2 id="wtitle">PLAYER 1 WINS!</h2>
+  <p id="wreason"></p>
+  <p id="wstats"></p>
+  <div class="wbtn-row">
+    <button class="wbtn wbtn-play" id="wagain">▶ PLAY AGAIN</button>
+    <button class="wbtn wbtn-menu" onclick="goMenu()">↩ MENU</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  CANVAS + TABLE GEOMETRY
+// ═══════════════════════════════════════════════════════
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// Layout: canvas fills space between HUD and controls
+function resizeCanvas(){
+  const avH = window.innerHeight - 200; // rough HUD+ctrl height
+  const W = Math.min(960, window.innerWidth - 20);
+  const H = Math.round(W * 0.535);
+  canvas.width = W; canvas.height = H;
+  CW = W; CH = H;
+  RAIL = Math.round(W * 0.042);
+  TX = RAIL; TY = RAIL; TW = CW-2*RAIL; TH = CH-2*RAIL;
+  R = Math.round(W * 0.0118);
+  POCKET_R = Math.round(R * 2.4);
+  document.getElementById('table-wrap').style.width = W+'px';
+}
+let CW,CH,RAIL,TX,TY,TW,TH,R,POCKET_R;
+resizeCanvas();
+
+// ═══════════════════════════════════════════════════════
+//  GAME CONSTANTS
+// ═══════════════════════════════════════════════════════
+const FRICTION = 0.9868;
+const MIN_V = 0.055;
+
+function getPockets(){
+  return[
+    {x:TX+2,      y:TY+2},
+    {x:TX+TW/2,   y:TY-2},
+    {x:TX+TW-2,   y:TY+2},
+    {x:TX+2,      y:TY+TH-2},
+    {x:TX+TW/2,   y:TY+TH+2},
+    {x:TX+TW-2,   y:TY+TH-2},
+  ];
+}
+
+// Ball visual data
+const BD = {
+  0: {base:'#fffff8',shine:'#ffffff',dark:'#c8c8b0',stripe:false},
+  1: {base:'#f5c100',shine:'#ffe95a',dark:'#a07800',stripe:false},
+  2: {base:'#1045c0',shine:'#4a7ae0',dark:'#082078',stripe:false},
+  3: {base:'#c01015',shine:'#e05055',dark:'#780008',stripe:false},
+  4: {base:'#7210a0',shine:'#b040e0',dark:'#3e0060',stripe:false},
+  5: {base:'#e05000',shine:'#ff7a30',dark:'#a03000',stripe:false},
+  6: {base:'#106820',shine:'#30a840',dark:'#053810',stripe:false},
+  7: {base:'#8c1818',shine:'#c04040',dark:'#500808',stripe:false},
+  8: {base:'#141414',shine:'#505050',dark:'#050505',stripe:false},
+  9: {base:'#f5c100',shine:'#ffe95a',dark:'#a07800',stripe:true},
+  10:{base:'#1045c0',shine:'#4a7ae0',dark:'#082078',stripe:true},
+  11:{base:'#c01015',shine:'#e05055',dark:'#780008',stripe:true},
+  12:{base:'#7210a0',shine:'#b040e0',dark:'#3e0060',stripe:true},
+  13:{base:'#e05000',shine:'#ff7a30',dark:'#a03000',stripe:true},
+  14:{base:'#106820',shine:'#30a840',dark:'#053810',stripe:true},
+  15:{base:'#8c1818',shine:'#c04040',dark:'#500808',stripe:true},
+};
+
+// ═══════════════════════════════════════════════════════
+//  POWER-UPS DEFINITION
+// ═══════════════════════════════════════════════════════
+const PU_DEFS = {
+  fireball: {icon:'🔥', name:'FIREBALL',    desc:'2× power on next shot',        color:'#ff4400'},
+  ghost:    {icon:'👻', name:'GHOST',       desc:'Cue ball passes through first hit',color:'#88ffff'},
+  bigpkt:   {icon:'🕳️', name:'BIG POCKETS', desc:'Pockets grow for 8 seconds',     color:'#aa00ff'},
+  freeze:   {icon:'❄️', name:'FREEZE',      desc:'Opponent skips next turn',       color:'#00ccff'},
+  sniper:   {icon:'🎯', name:'SNIPER',      desc:'Extended aim guide (3 bounces)', color:'#ff00aa'},
+};
+const PU_LIST = Object.keys(PU_DEFS);
+
+// ═══════════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════════
+let gameMode = '8ball';
+let balls = [];
+let curP = 1;          // current player (1 or 2)
+let assign = {1:null,2:null}; // 'solid' | 'stripe' | null
+let gameOver = false;
+let inHand = false;    // cue ball in hand (scratch)
+let dragging = false;
+let shooting = false;
+let settled = 0;
+let mX=0, mY=0, cueAng=0;
+let pottedThisShot = [];
+let particles = [];
+let flash = {a:0,c:'#fff'};
+let tableItems = [];   // floating PU pickups
+let itemTimer = 0;
+let skipTurn = {1:0,2:0};
+
+// Power-up state per player: held[] (up to 2), queuedIdx (which is selected)
+let held = {1:[],2:[]};
+let queuedIdx = {1:null,2:null};
+let activePU = null;   // {id, player} — currently in-effect this shot
+let pocketMult = 1;
+let pocketTimer = 0;
+let ghostMode = false;
+let lightningMode = false;
+let sniperMode = false;
+
+// Scoring (trick/time)
+let score = {1:0,2:0};
+let comboCount = 0;
+let timeLeft = 90;
+let timerRunning = false;
+let timerInterval = null;
+let shotCount = {1:0,2:0};
+let totalPotted = {1:0,2:0};
+
+// Toast
+let toastTimer = 0;
+
+function makeBall(id,x,y){return{id,x,y,vx:0,vy:0,pocketed:false,trail:[]}}
+
+function rack8(){
+  const bs=[];
+  bs.push(makeBall(0, TX+TW*0.265, TY+TH/2));
+  const cx=TX+TW*0.67, cy=TY+TH/2, sp=R*2.04;
+  const order=[1,9,7,12,8,10,15,2,13,3,14,4,6,11,5];
+  let idx=0;
+  for(let row=0;row<5;row++)
+    for(let col=0;col<=row;col++)
+      bs.push(makeBall(order[idx++], cx+row*sp*Math.cos(Math.PI/6), cy+(col-row/2)*sp));
+  return bs;
+}
+
+function rack9(){
+  const bs=[];
+  bs.push(makeBall(0, TX+TW*0.265, TY+TH/2));
+  // 9-ball diamond rack: 1 at front, 9 in center
+  const cx=TX+TW*0.67, cy=TY+TH/2, sp=R*2.04;
+  const pos=[[0,0],[-1,1],[1,1],[0,2],[-2,2],[2,2],[-1,3],[1,3],[0,4]]; // diamond
+  const order=[1,2,3,4,9,5,6,7,8];
+  for(let i=0;i<9;i++){
+    const[c,r]=pos[i];
+    bs.push(makeBall(order[i], cx+r*sp*Math.cos(Math.PI/6), cy+c*sp));
+  }
+  return bs;
+}
+
+function rackAll(n){
+  // For trick/time: random scatter of n balls
+  const bs=[];
+  bs.push(makeBall(0, TX+TW*0.265, TY+TH/2));
+  const cx=TX+TW*0.67, cy=TY+TH/2, sp=R*2.04;
+  const order=[1,9,7,12,8,10,15,2,13,3,14,4,6,11,5].slice(0,n);
+  let idx=0;
+  for(let row=0;row<5;row++)
+    for(let col=0;col<=row;col++){
+      if(idx>=order.length) break;
+      bs.push(makeBall(order[idx++], cx+row*sp*Math.cos(Math.PI/6), cy+(col-row/2)*sp));
+    }
+  return bs;
+}
+
+function cue(){return balls.find(b=>b.id===0)}
+function stopped(){return balls.every(b=>b.pocketed||(Math.abs(b.vx)<MIN_V&&Math.abs(b.vy)<MIN_V))}
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+function startGame(mode){
+  gameMode=mode;
+  document.getElementById('menu').classList.add('hidden');
+  document.getElementById('game').classList.add('show');
+  initGame();
+  // Show/hide p2 panel based on mode
+  const p2=document.getElementById('p2panel');
+  const isP2=(mode==='8ball'||mode==='9ball');
+  p2.style.display=isP2?'':'none';
+  document.getElementById('chud').style.borderRight=isP2?'':'none';
+  // Timer bar
+  document.getElementById('timer-bar-wrap').style.display=(mode==='timeattack')?'block':'none';
+  document.getElementById('wagain').onclick=()=>{document.getElementById('woverlay').classList.remove('show');initGame()};
+}
+
+function initGame(){
+  gameOver=false; inHand=false; dragging=false; shooting=false; settled=0;
+  pottedThisShot=[]; particles=[]; flash={a:0,c:'#fff'};
+  tableItems=[]; itemTimer=200;
+  skipTurn={1:0,2:0};
+  held={1:[],2:[]}; activePU=null;
+  pocketMult=1; pocketTimer=0; ghostMode=false; lightningMode=false; sniperMode=false;
+  score={1:0,2:0}; comboCount=0; shotCount={1:0,2:0}; totalPotted={1:0,2:0};
+  curP=1; assign={1:null,2:null};
+  document.getElementById('fmsg').textContent='';
+  document.getElementById('pmsg').textContent='';
+  document.getElementById('woverlay').classList.remove('show');
+  if(gameMode==='8ball') balls=rack8();
+  else if(gameMode==='9ball') balls=rack9();
+  else balls=rackAll(15);
+  // Time attack
+  clearInterval(timerInterval); timerRunning=false; timeLeft=90;
+  if(gameMode==='timeattack'){
+    timerRunning=true;
+    timerInterval=setInterval(()=>{
+      if(gameOver){clearInterval(timerInterval);return}
+      timeLeft=Math.max(0,timeLeft-1);
+      const pct=timeLeft/90;
+      document.getElementById('timer-bar').style.width=(pct*100)+'%';
+      if(timeLeft===0){clearInterval(timerInterval);endTimeAttack()}
+    },1000);
+  }
+  // Give each player 2 starter power-ups so they can use them right away
+  const starterP1 = ['fireball','sniper'];
+  const starterP2 = ['bigpkt','freeze'];
+  starterP1.forEach(id => held[1].push({id}));
+  starterP2.forEach(id => held[2].push({id}));
+  // Spawn 2 items on table immediately
+  spawnItem(); spawnItem();
+  updateHUD('BREAK!'); renderRacks(); renderSlots();
+}
+
+function endTimeAttack(){
+  gameOver=true;
+  const remaining=balls.filter(b=>b.id!==0&&!b.pocketed).length;
+  showWin(0,`Time's Up! Potted ${15-remaining} balls in 90 seconds`,`Score: ${score[1]}`);
+}
+
+// ═══════════════════════════════════════════════════════
+//  POWER-UP ACTIVATION  (called immediately on click)
+// ═══════════════════════════════════════════════════════
+function activatePU(player, idx){
+  if(player !== curP){ toast("Not your turn!"); return; }
+  if(shooting || gameOver){ toast("Wait for balls to stop!"); return; }
+  const pu = held[player][idx];
+  if(!pu) return;
+
+  const id = pu.id;
+  const def = PU_DEFS[id];
+
+  // Mark as used and remove
+  held[player].splice(idx, 1);
+  renderSlots();
+  toast(`${def.icon} ${def.name} activated!`);
+  document.getElementById('pmsg').textContent = `${def.icon} ${def.name} ACTIVE`;
+
+  // ── Apply effect immediately ──
+  if(id === 'fireball'){
+    activePU = 'fireball';  // applied on next shot this turn
+  }
+  if(id === 'ghost'){
+    ghostMode = true;
+    activePU = 'ghost';
+  }
+  if(id === 'bigpkt'){
+    pocketMult = 2.5;
+    pocketTimer = 900;  // ~15 seconds at 60fps
+    flash = {a:0.25, c:'#aa00ff'};
+    spawnBurst(TX+TW/2, TY+TH/2, '#aa00ff', 20);
+  }
+  if(id === 'freeze'){
+    skipTurn[3-player]++;
+    toast(`❄️ Player ${3-player} FROZEN — loses next turn!`);
+    flash = {a:0.35, c:'#00ccff'};
+    document.getElementById('pmsg').textContent = `❄️ Player ${3-player} frozen!`;
+  }
+  if(id === 'sniper'){
+    sniperMode = true;
+    activePU = 'sniper';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  SHOOT
+// ═══════════════════════════════════════════════════════
+function doShoot(){
+  if(gameOver||!stopped()||shooting) return;
+  const ball=cue(); if(!ball||ball.pocketed) return;
+
+  let power = parseFloat(document.getElementById('pslider').value);
+
+  // Fireball: boost power
+  if(activePU === 'fireball'){
+    power *= 2.5;
+    flash = {a:0.65, c:'#ff4400'};
+    spawnBurst(ball.x, ball.y, '#ff6600', 24);
+    activePU = null;
+  }
+
+  // Ghost: mark cue ball
+  if(ghostMode){
+    ball._ghost = true;
+  }
+
+  ball.vx = Math.cos(cueAng)*power;
+  ball.vy = Math.sin(cueAng)*power;
+  pottedThisShot=[]; shooting=true; settled=0; shotCount[curP]++;
+  document.getElementById('fmsg').textContent='';
+}
+
+// ═══════════════════════════════════════════════════════
+//  PHYSICS
+// ═══════════════════════════════════════════════════════
+function physStep(){
+  for(const b of balls){
+    if(b.pocketed) continue;
+    if(Math.abs(b.vx)>0.4||Math.abs(b.vy)>0.4) b.trail.push({x:b.x,y:b.y,l:1});
+    if(b.trail.length>7) b.trail.shift();
+    b.x+=b.vx; b.y+=b.vy;
+    b.vx*=FRICTION; b.vy*=FRICTION;
+    if(Math.abs(b.vx)<MIN_V) b.vx=0;
+    if(Math.abs(b.vy)<MIN_V) b.vy=0;
+    const mnX=TX+R+1,mxX=TX+TW-R-1,mnY=TY+R+1,mxY=TY+TH-R-1;
+    if(b.x<mnX){b.x=mnX;b.vx=Math.abs(b.vx)*0.76;spawnBounce(b.x,b.y)}
+    if(b.x>mxX){b.x=mxX;b.vx=-Math.abs(b.vx)*0.76;spawnBounce(b.x,b.y)}
+    if(b.y<mnY){b.y=mnY;b.vy=Math.abs(b.vy)*0.76;spawnBounce(b.x,b.y)}
+    if(b.y>mxY){b.y=mxY;b.vy=-Math.abs(b.vy)*0.76;spawnBounce(b.x,b.y)}
+  }
+  for(let i=0;i<balls.length;i++){
+    for(let j=i+1;j<balls.length;j++){
+      const a=balls[i],b=balls[j];
+      if(a.pocketed||b.pocketed) continue;
+      // Ghost: cue ball skips the very first non-cue collision
+      if(a.id===0&&a._ghost&&b.id!==0){a._ghost=false;continue}
+      if(b.id===0&&b._ghost&&a.id!==0){b._ghost=false;continue}
+      const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy,md=R*2;
+      if(d2<md*md&&d2>0.001){
+        const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,ov=(md-d)/2;
+        a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;
+        const dot=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+        if(dot>0){const imp=dot*0.97;a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny}
+        spawnSpark((a.x+b.x)/2,(a.y+b.y)/2);
+      }
+    }
+  }
+}
+
+function checkPockets(){
+  const pr=POCKET_R*pocketMult;
+  for(const b of balls){
+    if(b.pocketed) continue;
+    for(const p of getPockets()){
+      if(Math.hypot(b.x-p.x,b.y-p.y)<pr){
+        spawnBurst(b.x,b.y,BD[b.id]?.base||'#fff',14);
+        flash={a:0.18,c:BD[b.id]?.base||'#fff'};
+        b.pocketed=true;b.x=-9999;b.y=-9999;b.vx=0;b.vy=0;b.trail=[];
+        pottedThisShot.push(b.id);
+        if(b.id!==0){totalPotted[curP]++;comboCount++}
+        // Possible PU pickup on table spawn
+        if(Math.random()<0.38) spawnItem();
+        break;
+      }
+    }
+  }
+}
+
+function checkItemPickup(){
+  const ball=cue(); if(!ball||ball.pocketed) return;
+  for(let i=tableItems.length-1;i>=0;i--){
+    const it=tableItems[i];
+    if(Math.hypot(ball.x-it.x,ball.y-it.y)<it.r+R){
+      giveHeld(curP,it.puId);
+      spawnBurst(it.x,it.y,PU_DEFS[it.puId].color,10);
+      tableItems.splice(i,1);
+    }
+  }
+}
+
+function spawnItem(){
+  if(tableItems.length>=3) return;
+  const id=PU_LIST[Math.floor(Math.random()*PU_LIST.length)];
+  let x,y,tries=0;
+  do{x=TX+45+Math.random()*(TW-90);y=TY+45+Math.random()*(TH-90);tries++}
+  while(tries<30&&balls.some(b=>!b.pocketed&&Math.hypot(b.x-x,b.y-y)<35));
+  tableItems.push({x,y,puId:id,bob:Math.random()*Math.PI*2,r:13});
+}
+
+function giveHeld(p,id){
+  if(held[p].length>=5){toast(`P${p} inventory full!`);return}
+  held[p].push({id});
+  toast(`P${p} got ${PU_DEFS[id].icon} ${PU_DEFS[id].name}!`);
+  renderSlots();
+}
+
+// ═══════════════════════════════════════════════════════
+//  TURN RESOLUTION
+// ═══════════════════════════════════════════════════════
+function resolveTurn(){
+  const potted=pottedThisShot.slice(); pottedThisShot=[];
+  const ball=cue();
+  const cuePot=potted.includes(0);
+
+  // Tick pocket timer each turn resolution
+  if(pocketTimer>0){
+    pocketTimer -= 60; // deduct ~1 second worth of frames per turn
+    if(pocketTimer<=0){ pocketMult=1; pocketTimer=0; toast("🕳️ Mega Pockets wore off!"); }
+  }
+  // Clear per-shot PU effects (ghost, sniper, fireball clear after the shot)
+  if(activePU!=='bigpkt'){ activePU=null; }
+  ghostMode=false; sniperMode=false;
+  document.getElementById('pmsg').textContent=pocketMult>1?`🕳️ MEGA POCKETS ACTIVE`:'';
+
+  // Cue ball scratch
+  if(cuePot){
+    ball.pocketed=false; inHand=true;
+    ball.x=TX+TW*0.265; ball.y=TY+TH/2; ball.vx=0; ball.vy=0;
+    document.getElementById('fmsg').textContent='⚠ SCRATCH — BALL IN HAND';
+    flash={a:0.4,c:'#ff2244'};
+  }
+
+  // ── 8-BALL rules ──
+  if(gameMode==='8ball'){
+    const pot8=potted.includes(8);
+    if(pot8){
+      const mine=balls.filter(b=>!b.pocketed&&ismine(curP,b.id));
+      if(mine.length===0&&!cuePot&&assign[curP]){showWin(curP,'Sinks the 8-ball!',stats());return}
+      else{showWin(3-curP,'Opponent pocketed the 8 early!',stats());return}
+    }
+    const sol=potted.filter(id=>id>=1&&id<=7);
+    const str=potted.filter(id=>id>=9&&id<=15);
+    let keep=false;
+    if(potted.length&&!cuePot){
+      if(!assign[1]&&!assign[2]){
+        if(sol.length&&!str.length){assign[curP]='solid';assign[3-curP]='stripe'}
+        else if(str.length&&!sol.length){assign[curP]='stripe';assign[3-curP]='solid'}
+      }
+      const mt=assign[curP];
+      const scored=mt==='solid'?sol.length>0:mt==='stripe'?str.length>0:potted.filter(id=>id!==8).length>0;
+      if(scored) keep=true;
+    }
+    if(cuePot) keep=false;
+    if(!keep){
+      curP=3-curP;
+      if(skipTurn[curP]>0){skipTurn[curP]--;toast(`❄️ P${curP} skipped!`);curP=3-curP}
+      queuedIdx[curP]=null; // clear selection on turn change
+    }
+  }
+  // ── 9-BALL rules ──
+  else if(gameMode==='9ball'){
+    const pot9=potted.includes(9);
+    if(pot9&&!cuePot){showWin(curP,'Sinks the 9-ball!',stats());return}
+    // All other balls sunk — only 9 left
+    const nonCue=balls.filter(b=>b.id!==0&&!b.pocketed);
+    if(nonCue.length===1&&nonCue[0].id===9){}
+    if(nonCue.length===0){showWin(curP,'All balls cleared!',stats());return}
+    let keep=potted.some(id=>id!==0)&&!cuePot;
+    if(cuePot) keep=false;
+    if(!keep){curP=3-curP;if(skipTurn[curP]>0){skipTurn[curP]--;curP=3-curP}queuedIdx[curP]=null}
+  }
+  // ── TRICK SHOT scoring ──
+  else if(gameMode==='trickshot'){
+    const valid=potted.filter(id=>id!==0);
+    if(valid.length>0&&!cuePot){
+      const pts=valid.length*(1+comboCount)*10;
+      score[curP]+=pts;
+      toast(`+${pts} pts! Combo x${comboCount+1}`);
+    } else {comboCount=0}
+    if(cuePot) keep=false;
+    const remaining=balls.filter(b=>b.id!==0&&!b.pocketed).length;
+    if(remaining===0){showWin(curP,'All balls cleared!',`Score: ${score[1]}`);return}
+    if(!potted.filter(id=>id!==0).length||cuePot){curP=3-curP;queuedIdx[curP]=null}
+  }
+  // ── TIME ATTACK ──
+  else if(gameMode==='timeattack'){
+    const valid=potted.filter(id=>id!==0);
+    if(valid.length&&!cuePot){const pts=valid.length*100*(comboCount+1);score[1]+=pts;toast(`+${pts}`)}
+    else comboCount=0;
+    const remaining=balls.filter(b=>b.id!==0&&!b.pocketed).length;
+    if(remaining===0){clearInterval(timerInterval);showWin(0,`All balls in ${90-timeLeft}s!`,`Score: ${score[1]}`);return}
+  }
+
+  shooting=false;
+  updateHUD(stopped()?`P${curP} TURN`:'...');
+  renderRacks();renderSlots();
+}
+
+function ismine(p,id){
+  const t=assign[p]; if(!t) return id!==8;
+  return t==='solid'?(id>=1&&id<=7):(id>=9&&id<=15);
+}
+function stats(){return`Shots P1:${shotCount[1]} P2:${shotCount[2]} · Potted P1:${totalPotted[1]} P2:${totalPotted[2]}`}
+
+function showWin(player,reason,extra=''){
+  gameOver=true; clearInterval(timerInterval);
+  flash={a:0.6,c:player===1?'#00f5ff':player===2?'#ff00aa':'#ffd700'};
+  document.getElementById('wtitle').textContent=player?`PLAYER ${player} WINS!`:'GAME OVER';
+  document.getElementById('wreason').textContent=reason;
+  document.getElementById('wstats').textContent=extra;
+  setTimeout(()=>document.getElementById('woverlay').classList.add('show'),700);
+}
+
+// ═══════════════════════════════════════════════════════
+//  HUD
+// ═══════════════════════════════════════════════════════
+function updateHUD(msg){
+  document.getElementById('smsg').textContent=msg;
+  const p1=(gameMode==='8ball'||gameMode==='9ball'||gameMode==='trickshot')?curP===1:true;
+  document.getElementById('p1panel').classList.toggle('active',p1);
+  document.getElementById('p2panel').classList.toggle('active',!p1);
+  document.getElementById('d1').style.opacity=p1?1:0.25;
+  document.getElementById('d2').style.opacity=p1?0.25:1;
+  if(gameMode==='timeattack'||gameMode==='trickshot'){
+    document.getElementById('tlbl').textContent=gameMode==='timeattack'?`Time: ${timeLeft}s | Score: ${score[1]}`:`P1: ${score[1]} | P2: ${score[2]}`;
+  } else {
+    document.getElementById('tlbl').textContent=`Player ${curP}'s Turn`;
+  }
+  // Badges
+  const a1=assign[1],a2=assign[2];
+  const b1=document.getElementById('p1badge'),b2=document.getElementById('p2badge');
+  b1.textContent=a1?(a1==='solid'?'SOLIDS':'STRIPES'):'—';
+  b1.className='ptype '+(a1==='solid'?'pt-s':a1==='stripe'?'pt-t':'pt-u');
+  b2.textContent=a2?(a2==='solid'?'SOLIDS':'STRIPES'):'—';
+  b2.className='ptype '+(a2==='solid'?'pt-s':a2==='stripe'?'pt-t':'pt-u');
+}
+
+function renderRacks(){
+  function fill(el,p){
+    el.innerHTML='';
+    const type=assign[p]; if(!type) return;
+    const ids=type==='solid'?[1,2,3,4,5,6,7]:[9,10,11,12,13,14,15];
+    for(const id of ids){
+      const b=balls.find(x=>x.id===id);
+      const c=document.createElement('canvas');
+      c.width=20;c.height=20;
+      const cx2=c.getContext('2d');
+      miniball(cx2,10,10,8,id,!!(b&&b.pocketed));
+      el.appendChild(c);
+    }
+  }
+  fill(document.getElementById('p1rack'),1);
+  fill(document.getElementById('p2rack'),2);
+}
+
+function renderSlots(){
+  function fill(el, p){
+    el.innerHTML = '';
+    if(held[p].length === 0){
+      const empty = document.createElement('span');
+      empty.style.cssText = 'font-size:0.58rem;color:rgba(255,255,255,0.2);letter-spacing:0.1em';
+      empty.textContent = 'No power-ups';
+      el.appendChild(empty);
+      return;
+    }
+    held[p].forEach((pu, i) => {
+      const def = PU_DEFS[pu.id];
+      const btn = document.createElement('div');
+      btn.className = 'ps';
+      if(activePU === pu.id && p === curP) btn.classList.add('active-pu');
+      btn.style.borderColor = def.color;
+      btn.style.color = def.color;
+      btn.style.setProperty('color', def.color);
+      // Glow shadow uses CSS currentColor via JS
+      btn.style.boxShadow = `0 0 6px ${def.color}55`;
+      btn.setAttribute('data-tip', def.desc);
+      btn.innerHTML = `<span class="ps-icon">${def.icon}</span><span class="ps-name" style="color:${def.color}">${def.name}</span>`;
+      btn.onclick = () => activatePU(p, i);
+      el.appendChild(btn);
+    });
+  }
+  fill(document.getElementById('p1slots'), 1);
+  fill(document.getElementById('p2slots'), 2);
+}
+
+// ═══════════════════════════════════════════════════════
+//  AIM LINE — white line to target, orange deflection
+// ═══════════════════════════════════════════════════════
+function rayWalls(sx,sy,dx,dy,bounces,maxD){
+  const segs=[];let x=sx,y=sy,rem=maxD;
+  for(let b=0;b<=bounces;b++){
+    let t=rem,wall=null;
+    const tests=[{t:(TX+R-x)/dx,w:'L'},{t:(TX+TW-R-x)/dx,w:'R'},{t:(TY+R-y)/dy,w:'T'},{t:(TY+TH-R-y)/dy,w:'B'}];
+    for(const s of tests)if(s.t>1&&s.t<t){t=s.t;wall=s.w}
+    segs.push({x1:x,y1:y,x2:x+dx*t,y2:y+dy*t});
+    if(!wall) break;
+    rem-=t;x+=dx*t;y+=dy*t;
+    if(wall==='L'||wall==='R')dx=-dx;else dy=-dy;
+  }
+  return segs;
+}
+
+function firstBallHit(sx,sy,dx,dy){
+  // Normalise direction so t = actual pixel distance
+  const dlen=Math.hypot(dx,dy); if(dlen<0.0001) return null;
+  const ndx=dx/dlen, ndy=dy/dlen;
+  let bestT=Infinity, hitB=null;
+  for(const b of balls){
+    if(b.pocketed||b.id===0) continue;
+    const fx=b.x-sx, fy=b.y-sy;
+    const proj=fx*ndx+fy*ndy;
+    if(proj<-R) continue; // entirely behind ray
+    const closest2=(fx*fx+fy*fy)-(proj*proj);
+    const minDist=R*2; // sum of radii
+    if(closest2>minDist*minDist) continue;
+    const dt=Math.sqrt(Math.max(0,minDist*minDist-closest2));
+    const t=proj-dt;
+    if(t<0.5) continue; // overlapping or behind
+    if(t<bestT){bestT=t;hitB=b}
+  }
+  if(!hitB) return null;
+  // cx,cy = cue ball centre position at moment of collision
+  const cx=sx+ndx*bestT, cy=sy+ndy*bestT;
+  // Normal points from target ball centre to cue ball centre at contact
+  const nx=cx-hitB.x, ny=cy-hitB.y;
+  const nlen=Math.hypot(nx,ny)||1;
+  return{ball:hitB,t:bestT,cx,cy,nx:nx/nlen,ny:ny/nlen,ndx,ndy};
+}
+
+function drawAim(){
+  if(shooting) return;
+  const ball=cue(); if(!ball||ball.pocketed) return;
+  const ax=Math.cos(cueAng), ay=Math.sin(cueAng);
+  const wallBounces=sniperMode?3:1;
+
+  // Ray starts from cue ball centre (firstBallHit handles the radius offset internally)
+  const startX=ball.x, startY=ball.y;
+  const hit=firstBallHit(startX,startY,ax,ay);
+
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.setLineDash([]);
+
+  if(hit){
+    // ══ LINE 1: solid white from cue ball surface → ghost ball position ══
+    // Draw from the cue ball surface (not centre) to the contact point
+    ctx.beginPath();
+    ctx.moveTo(ball.x+ax*R, ball.y+ay*R);
+    ctx.lineTo(hit.cx, hit.cy);
+    ctx.strokeStyle='rgba(255,255,255,0.9)';
+    ctx.lineWidth=1.8;
+    ctx.stroke();
+
+    // ══ Ghost circle at contact point (where cue ball would be) ══
+    ctx.beginPath();
+    ctx.arc(hit.cx, hit.cy, R, 0, Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,0.45)';
+    ctx.lineWidth=1.2;
+    ctx.setLineDash([]);
+    ctx.stroke();
+
+    // Small dot in center of ghost circle
+    ctx.beginPath();
+    ctx.arc(hit.cx, hit.cy, 2.5, 0, Math.PI*2);
+    ctx.fillStyle='rgba(255,255,255,0.6)';
+    ctx.fill();
+
+    // ══ LINE 2: target ball deflection — solid white line from target ══
+    // In elastic equal-mass collision the target ball moves along the collision normal
+    // The normal here points FROM target centre TO cue ball centre (i.e. hit.nx,hit.ny)
+    // Target ball moves in the OPPOSITE direction (away from cue ball = toward pocket)
+    const tnx=-hit.nx, tny=-hit.ny; // negate: target moves away from cue
+    const tspeed=1; // direction only
+
+    if(true){
+      const tsegs=rayWalls(hit.ball.x, hit.ball.y, tnx, tny, wallBounces, 480);
+
+      // Draw each bounce segment, fading slightly
+      for(let i=0;i<tsegs.length;i++){
+        const s=tsegs[i];
+        ctx.beginPath();
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+        ctx.strokeStyle=i===0?'rgba(255,255,255,0.82)':'rgba(255,255,255,0.35)';
+        ctx.lineWidth=i===0?1.5:1;
+        ctx.setLineDash([]);
+        ctx.stroke();
+      }
+
+      // Small arrow at end of first deflection segment
+      const s=tsegs[0];
+      const alen=Math.hypot(s.x2-s.x1, s.y2-s.y1);
+      if(alen>20){
+        const dang=Math.atan2(s.y2-s.y1, s.x2-s.x1);
+        const al=10, ha=0.42;
+        ctx.beginPath();
+        ctx.moveTo(s.x2, s.y2);
+        ctx.lineTo(s.x2-al*Math.cos(dang-ha), s.y2-al*Math.sin(dang-ha));
+        ctx.moveTo(s.x2, s.y2);
+        ctx.lineTo(s.x2-al*Math.cos(dang+ha), s.y2-al*Math.sin(dang+ha));
+        ctx.strokeStyle='rgba(255,255,255,0.7)';
+        ctx.lineWidth=1.3;
+        ctx.stroke();
+      }
+
+      // Ghost circle of where target ball ends up (first segment end)
+      ctx.beginPath();
+      ctx.arc(tsegs[0].x2, tsegs[0].y2, R, 0, Math.PI*2);
+      ctx.strokeStyle='rgba(255,255,255,0.2)';
+      ctx.lineWidth=1;
+      ctx.stroke();
+    }
+
+    // ══ Highlight ring around the target ball ══
+    ctx.beginPath();
+    ctx.arc(hit.ball.x, hit.ball.y, R+3, 0, Math.PI*2);
+    ctx.strokeStyle='rgba(255,255,255,0.3)';
+    ctx.lineWidth=1;
+    ctx.stroke();
+
+  } else {
+    // No ball — white line to wall (solid, fading at bounces)
+    const segs=rayWalls(startX, startY, ax, ay, wallBounces, 700);
+    for(let i=0;i<segs.length;i++){
+      const s=segs[i];
+      ctx.beginPath();
+      ctx.moveTo(s.x1,s.y1); ctx.lineTo(s.x2,s.y2);
+      ctx.strokeStyle=`rgba(255,255,255,${Math.max(0.06,0.55-i*0.2)})`;
+      ctx.lineWidth=1.3;
+      ctx.setLineDash([]);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+//  CUE STICK
+// ═══════════════════════════════════════════════════════
+function drawCue(){
+  if(shooting) return;
+  const ball=cue(); if(!ball||ball.pocketed) return;
+  const ang=cueAng;
+  const ax=Math.cos(ang),ay=Math.sin(ang);
+  const px=-ay,py=ax;
+  const tipD=R+18,L=210;
+  const tipX=ball.x-ax*tipD,tipY=ball.y-ay*tipD;
+  const pt=(d,w)=>[tipX-ax*d+px*w,tipY-ay*d+py*w];
+
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,0.55)';ctx.shadowBlur=10;
+  ctx.shadowOffsetX=ax*2+1.5;ctx.shadowOffsetY=ay*2+1.5;
+
+  // Chalk tip
+  const puColor = activePU && PU_DEFS[activePU] ? PU_DEFS[activePU].color : '#4488bb';
+  ctx.fillStyle=puColor;
+  const[t0x,t0y]=pt(0,-1.5),[t1x,t1y]=pt(0,1.5),[t2x,t2y]=pt(8,2),[t3x,t3y]=pt(8,-2);
+  ctx.beginPath();ctx.moveTo(t0x,t0y);ctx.lineTo(t1x,t1y);ctx.lineTo(t2x,t2y);ctx.lineTo(t3x,t3y);ctx.closePath();ctx.fill();
+  if(qi!==null&&held[curP][qi]){ctx.shadowColor=puColor;ctx.shadowBlur=16}
+
+  // Ferrule
+  ctx.shadowColor='transparent';ctx.fillStyle='#e0ddc8';
+  const[f0x,f0y]=pt(8,-2),[f1x,f1y]=pt(8,2),[f2x,f2y]=pt(14,2),[f3x,f3y]=pt(14,-2);
+  ctx.beginPath();ctx.moveTo(f0x,f0y);ctx.lineTo(f1x,f1y);ctx.lineTo(f2x,f2y);ctx.lineTo(f3x,f3y);ctx.closePath();ctx.fill();
+
+  // Shaft
+  const smx=tipX-ax*(14+L*0.5),smy=tipY-ay*(14+L*0.5);
+  const sg=ctx.createLinearGradient(smx+px*7,smy+py*7,smx-px*7,smy-py*7);
+  sg.addColorStop(0,'#9a6808');sg.addColorStop(0.25,'#c8900a');sg.addColorStop(0.5,'#f0d080');sg.addColorStop(0.75,'#c89020');sg.addColorStop(1,'#7a5005');
+  ctx.fillStyle=sg;
+  const[s0x,s0y]=pt(14,-2),[s1x,s1y]=pt(14,2),[s2x,s2y]=pt(L,7),[s3x,s3y]=pt(L,-7);
+  ctx.beginPath();ctx.moveTo(s0x,s0y);ctx.lineTo(s1x,s1y);ctx.lineTo(s2x,s2y);ctx.lineTo(s3x,s3y);ctx.closePath();ctx.fill();
+
+  // Wrap rings
+  ctx.fillStyle='rgba(0,0,0,0.4)';
+  for(let i=0;i<5;i++){const d=L-34+i*6,hw=3.5+i*0.5;const[r0x,r0y]=pt(d,-hw),[r1x,r1y]=pt(d,hw),[r2x,r2y]=pt(d+2,hw),[r3x,r3y]=pt(d+2,-hw);ctx.beginPath();ctx.moveTo(r0x,r0y);ctx.lineTo(r1x,r1y);ctx.lineTo(r2x,r2y);ctx.lineTo(r3x,r3y);ctx.closePath();ctx.fill()}
+
+  // Butt
+  ctx.fillStyle='#281000';
+  const[b0x,b0y]=pt(L,-7),[b1x,b1y]=pt(L,7),[b2x,b2y]=pt(L+9,6),[b3x,b3y]=pt(L+9,-6);
+  ctx.beginPath();ctx.moveTo(b0x,b0y);ctx.lineTo(b1x,b1y);ctx.lineTo(b2x,b2y);ctx.lineTo(b3x,b3y);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+//  TABLE DRAWING
+// ═══════════════════════════════════════════════════════
+function drawTable(){
+  // BG
+  ctx.fillStyle='#0a0805'; ctx.fillRect(0,0,CW,CH);
+
+  // Rail wood
+  const rg=ctx.createLinearGradient(0,0,CW,CH);
+  rg.addColorStop(0,'#4a2508');rg.addColorStop(0.35,'#7a4018');rg.addColorStop(0.65,'#5a2f0a');rg.addColorStop(1,'#321500');
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,0.8)';ctx.shadowBlur=20;
+  rRect(ctx,0,0,CW,CH,8);ctx.fillStyle=rg;ctx.fill();
+  ctx.restore();
+
+  // Rail grain
+  ctx.save();ctx.globalAlpha=0.045;ctx.strokeStyle='#fff';ctx.lineWidth=0.5;
+  for(let i=0;i<28;i++){ctx.beginPath();ctx.moveTo(i*38,0);ctx.lineTo(i*38+20,CH);ctx.stroke()}
+  ctx.restore();
+
+  // Rail inset bevel
+  rRect(ctx,3,3,CW-6,CH-6,6);
+  const bev=ctx.createLinearGradient(0,0,0,CH);
+  bev.addColorStop(0,'rgba(220,160,60,0.2)');bev.addColorStop(0.5,'rgba(0,0,0,0)');bev.addColorStop(1,'rgba(0,0,0,0.35)');
+  ctx.fillStyle=bev;ctx.fill();
+
+  // Rail corner diamonds
+  const corners=[[TX-2,TY-2],[TX+TW+2,TY-2],[TX-2,TY+TH+2],[TX+TW+2,TY+TH+2]];
+  ctx.fillStyle='rgba(80,50,10,0.8)';
+  for(const[cx,cy] of corners){
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(Math.PI/4);
+    ctx.fillRect(-6,-6,12,12);ctx.restore();
+  }
+
+  // Felt bed inset shadow
+  ctx.save();ctx.shadowColor='rgba(0,0,0,0.9)';ctx.shadowBlur=18;
+  ctx.fillStyle='#0a2010';rRect(ctx,TX-4,TY-4,TW+8,TH+8,3);ctx.fill();ctx.restore();
+
+  // Felt
+  const fg=ctx.createRadialGradient(TX+TW/2,TY+TH/2,30,TX+TW/2,TY+TH/2,Math.max(TW,TH)*0.72);
+  fg.addColorStop(0,'#1e6e34');fg.addColorStop(0.5,'#165228');fg.addColorStop(1,'#0c3818');
+  ctx.fillStyle=fg;ctx.fillRect(TX,TY,TW,TH);
+
+  // Felt texture
+  ctx.save();ctx.globalAlpha=0.022;ctx.strokeStyle='#fff';ctx.lineWidth=0.35;
+  for(let i=-TH;i<TW+TH;i+=4){ctx.beginPath();ctx.moveTo(TX+i,TY);ctx.lineTo(TX+i+TH,TY+TH);ctx.stroke()}
+  ctx.restore();
+
+  // Felt markings
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,0.055)';ctx.lineWidth=1;ctx.setLineDash([5,11]);
+  ctx.beginPath();ctx.moveTo(TX+TW/2,TY+8);ctx.lineTo(TX+TW/2,TY+TH-8);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();ctx.arc(TX+TW/2,TY+TH/2,24,0,Math.PI*2);ctx.stroke();
+  // Spots
+  ctx.fillStyle='rgba(255,255,255,0.07)';
+  [[TX+TW*0.265,TY+TH/2],[TX+TW*0.67,TY+TH/2],[TX+TW/2,TY+TH/2]].forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,2.5,0,Math.PI*2);ctx.fill()});
+  // Rail dots
+  ctx.fillStyle='rgba(50,30,10,0.8)';
+  const railDots=[[TX+TW/4,TY-RAIL/2],[TX+TW*3/4,TY-RAIL/2],[TX+TW/4,TY+TH+RAIL/2],[TX+TW*3/4,TY+TH+RAIL/2],
+                  [TX-RAIL/2,TY+TH/3],[TX-RAIL/2,TY+TH*2/3],[TX+TW+RAIL/2,TY+TH/3],[TX+TW+RAIL/2,TY+TH*2/3]];
+  for(const[x,y] of railDots){ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill()}
+  ctx.restore();
+
+  // Pockets
+  const pr=POCKET_R*pocketMult;
+  for(const p of getPockets()){
+    if(pocketMult>1){
+      const glow=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,pr+14);
+      glow.addColorStop(0,'rgba(170,0,255,0.45)');glow.addColorStop(1,'rgba(170,0,255,0)');
+      ctx.beginPath();ctx.arc(p.x,p.y,pr+14,0,Math.PI*2);ctx.fillStyle=glow;ctx.fill();
+    }
+    // Shadow halo
+    const ph=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,pr+7);
+    ph.addColorStop(0,'rgba(0,0,0,1)');ph.addColorStop(0.6,'rgba(0,0,0,0.8)');ph.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.beginPath();ctx.arc(p.x,p.y,pr+9,0,Math.PI*2);ctx.fillStyle=ph;ctx.fill();
+    // Hole
+    ctx.beginPath();ctx.arc(p.x,p.y,pr,0,Math.PI*2);ctx.fillStyle='#000';ctx.fill();
+    // Leather rim
+    ctx.beginPath();ctx.arc(p.x,p.y,pr,0,Math.PI*2);
+    ctx.strokeStyle='rgba(60,35,8,0.7)';ctx.lineWidth=2;ctx.stroke();
+  }
+}
+
+function drawBall(b){
+  if(b.pocketed) return;
+  const d=BD[b.id]; if(!d) return;
+
+  // Trail
+  if(b.trail.length>1){
+    ctx.save();
+    for(let i=1;i<b.trail.length;i++){
+      const pp=b.trail[i-1],p=b.trail[i];
+      ctx.beginPath();ctx.moveTo(pp.x,pp.y);ctx.lineTo(p.x,p.y);
+      ctx.strokeStyle=d.base;ctx.globalAlpha=(i/b.trail.length)*0.3;
+      ctx.lineWidth=(i/b.trail.length)*R*0.9;ctx.lineCap='round';ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,0.7)';ctx.shadowBlur=10;ctx.shadowOffsetX=2.5;ctx.shadowOffsetY=4;
+  ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);
+  const g=ctx.createRadialGradient(b.x-R*0.3,b.y-R*0.3,R*0.04,b.x,b.y,R);
+  g.addColorStop(0,d.shine);g.addColorStop(0.52,d.base);g.addColorStop(1,d.dark);
+  ctx.fillStyle=g;ctx.fill();ctx.shadowColor='transparent';
+
+  if(d.stripe){
+    ctx.save();ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle='#fffff8';ctx.fillRect(b.x-R,b.y-R*0.38,R*2,R*0.76);
+    ctx.fillStyle=d.base;ctx.fillRect(b.x-R,b.y-R*0.38,R*2,R*0.22);ctx.fillRect(b.x-R,b.y+R*0.16,R*2,R*0.22);
+    ctx.restore();
+  }
+  if(b.id!==0){
+    ctx.beginPath();ctx.arc(b.x,b.y,R*0.42,0,Math.PI*2);ctx.fillStyle='rgba(255,255,250,0.93)';ctx.fill();
+    ctx.fillStyle=b.id===8?'#fff':'#111';ctx.font=`bold ${b.id>9?R*0.62:R*0.68}px Arial`;
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.id,b.x,b.y+0.5);
+  }
+  // Specular
+  const hl=ctx.createRadialGradient(b.x-R*0.35,b.y-R*0.4,0,b.x-R*0.1,b.y-R*0.1,R*0.72);
+  hl.addColorStop(0,'rgba(255,255,255,0.58)');hl.addColorStop(0.4,'rgba(255,255,255,0.08)');hl.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);ctx.fillStyle=hl;ctx.fill();
+  ctx.restore();
+}
+
+function drawItems(){
+  for(const it of tableItems){
+    it.bob+=0.035;
+    const by=it.y+Math.sin(it.bob)*3.5;
+    const def=PU_DEFS[it.puId];
+    // Glow
+    const gr=ctx.createRadialGradient(it.x,by,0,it.x,by,it.r+10);
+    gr.addColorStop(0,def.color+'55');gr.addColorStop(1,def.color+'00');
+    ctx.beginPath();ctx.arc(it.x,by,it.r+10,0,Math.PI*2);ctx.fillStyle=gr;ctx.fill();
+    // Circle
+    ctx.beginPath();ctx.arc(it.x,by,it.r,0,Math.PI*2);
+    ctx.fillStyle='rgba(4,8,18,0.88)';ctx.fill();
+    ctx.strokeStyle=def.color;ctx.lineWidth=1.5;
+    ctx.shadowColor=def.color;ctx.shadowBlur=10;ctx.stroke();ctx.shadowBlur=0;
+    ctx.font=`${it.r}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(def.icon,it.x,by+1);
+  }
+}
+
+function drawParticles(){
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.08;p.vx*=0.98;p.life-=0.03;
+    if(p.life<=0){particles.splice(i,1);continue}
+    ctx.save();ctx.globalAlpha=p.life;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=p.c;ctx.fill();ctx.restore();
+  }
+}
+
+function drawFlash(){
+  if(flash.a>0.01){ctx.save();ctx.globalAlpha=flash.a;ctx.fillStyle=flash.c;ctx.fillRect(0,0,CW,CH);ctx.restore();flash.a*=0.87}
+}
+
+function drawHints(){
+  if(shooting) return;
+  // In-hand flicker
+  if(inHand&&!dragging){
+    ctx.save();ctx.font=`bold ${Math.round(R*0.9)}px Orbitron,sans-serif`;ctx.textAlign='center';
+    ctx.fillStyle='#ff4466';ctx.shadowColor='#ff4466';ctx.shadowBlur=10;
+    ctx.globalAlpha=(Math.floor(Date.now()/500)%2)?1:0.35;
+    ctx.fillText('⚠ DRAG CUE BALL TO PLACE',CW/2,TY+TH+22);ctx.restore();
+  }
+  // Pocket timer
+  if(pocketMult>1){
+    ctx.save();
+    ctx.font=`bold ${Math.round(R*0.85)}px Orbitron,sans-serif`;
+    ctx.textAlign='center';
+    ctx.fillStyle='#cc44ff';ctx.shadowColor='#aa00ff';ctx.shadowBlur=14;
+    ctx.fillText(`🕳️ MEGA POCKETS ACTIVE`,CW/2,TY-12);
+    ctx.restore();
+  }
+  if(ghostMode){
+    ctx.save();ctx.font=`bold ${Math.round(R*0.85)}px Orbitron,sans-serif`;
+    ctx.textAlign='center';ctx.fillStyle='#88ffff';ctx.shadowColor='#00ffff';ctx.shadowBlur=12;
+    ctx.fillText(`👻 GHOST BALL`,CW/2,TY+(pocketMult>1?4:-12));
+    ctx.restore();
+  }
+  if(sniperMode){
+    ctx.save();ctx.font=`bold ${Math.round(R*0.85)}px Orbitron,sans-serif`;
+    ctx.textAlign='center';ctx.fillStyle='#ff44cc';ctx.shadowColor='#ff00aa';ctx.shadowBlur=12;
+    ctx.fillText(`🎯 SNIPER MODE`,CW/2,TY-12);
+    ctx.restore();
+  }
+  if(activePU==='fireball'){
+    ctx.save();ctx.font=`bold ${Math.round(R*0.85)}px Orbitron,sans-serif`;
+    ctx.textAlign='center';ctx.fillStyle='#ff6600';ctx.shadowColor='#ff2200';ctx.shadowBlur=14;
+    ctx.fillText(`🔥 FIREBALL READY — SHOOT!`,CW/2,TY-12);
+    ctx.restore();
+  }
+}
+
+function miniball(c,x,y,r,id,pock){
+  const d=BD[id];if(!d)return;
+  c.save();c.globalAlpha=pock?0.18:1;
+  c.beginPath();c.arc(x,y,r,0,Math.PI*2);
+  const g=c.createRadialGradient(x-r*0.3,y-r*0.3,0,x,y,r);
+  g.addColorStop(0,d.shine);g.addColorStop(0.6,d.base);g.addColorStop(1,d.dark);
+  c.fillStyle=g;c.fill();
+  if(d.stripe){c.save();c.clip();c.fillStyle='#fffff8';c.fillRect(x-r,y-r*0.38,r*2,r*0.76);c.fillStyle=d.base;c.fillRect(x-r,y-r*0.38,r*2,r*0.22);c.fillRect(x-r,y+r*0.16,r*2,r*0.22);c.restore()}
+  if(!pock&&id!==0){c.beginPath();c.arc(x,y,r*0.42,0,Math.PI*2);c.fillStyle='rgba(255,255,250,0.9)';c.fill();c.fillStyle=id===8?'#fff':'#111';c.font=`bold ${id>9?6:7}px Arial`;c.textAlign='center';c.textBaseline='middle';c.fillText(id,x,y+0.5)}
+  c.restore();
+}
+
+function rRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+
+// Particles
+function spawnBounce(x,y){for(let i=0;i<3;i++){const a=Math.random()*Math.PI*2;particles.push({x,y,vx:Math.cos(a)*1.5,vy:Math.sin(a)*1.5,life:0.6,r:1.4,c:'rgba(255,255,200,0.85)'})}}
+function spawnSpark(x,y){for(let i=0;i<4;i++){const a=Math.random()*Math.PI*2,s=1.5+Math.random()*3;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.55,r:1.1,c:'rgba(255,220,80,0.9)'})}}
+function spawnBurst(x,y,col,n){for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+Math.random()*0.3,s=2+Math.random()*4;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,r:2+Math.random()*2,c:col})}}
+
+// Toast
+function toast(msg){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');toastTimer=130;
+}
+
+// ═══════════════════════════════════════════════════════
+//  INPUT
+// ═══════════════════════════════════════════════════════
+canvas.addEventListener('mousemove',e=>{
+  const rect=canvas.getBoundingClientRect();
+  const sx=CW/rect.width,sy=CH/rect.height;
+  mX=(e.clientX-rect.left)*sx; mY=(e.clientY-rect.top)*sy;
+  const ball=cue();
+  if(dragging&&ball){
+    ball.x=Math.max(TX+R+2,Math.min(TX+TW-R-2,mX));
+    ball.y=Math.max(TY+R+2,Math.min(TY+TH-R-2,mY));
+  }
+  if(ball&&!ball.pocketed) cueAng=Math.atan2(mY-ball.y,mX-ball.x);
+});
+
+canvas.addEventListener('mousedown',e=>{
+  if(gameOver||!stopped()||shooting) return;
+  const rect=canvas.getBoundingClientRect();
+  const sx=CW/rect.width,sy=CH/rect.height;
+  const mx=(e.clientX-rect.left)*sx,my=(e.clientY-rect.top)*sy;
+  const ball=cue();
+  if(inHand&&ball&&Math.hypot(mx-ball.x,my-ball.y)<R*3){dragging=true;return}
+  doShoot();
+});
+
+canvas.addEventListener('mouseup',()=>{
+  if(dragging){dragging=false;inHand=false;document.getElementById('fmsg').textContent='';updateHUD(`P${curP} TURN`)}
+});
+
+document.getElementById('pslider').addEventListener('input',e=>document.getElementById('pdsp').textContent=e.target.value);
+document.getElementById('sbtn').addEventListener('click',doShoot);
+document.getElementById('mbtn').addEventListener('click',goMenu);
+
+function goMenu(){
+  clearInterval(timerInterval);gameOver=true;
+  document.getElementById('game').classList.remove('show');
+  document.getElementById('menu').classList.remove('hidden');
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAIN LOOP
+// ═══════════════════════════════════════════════════════
+function loop(){
+  ctx.clearRect(0,0,CW,CH);
+  drawTable();
+  drawItems();
+
+  if(shooting){
+    physStep();
+    checkPockets();
+    checkItemPickup();
+    if(pocketTimer>0) pocketTimer--;
+    if(stopped()){settled++;if(settled>8){resolveTurn();settled=0}}else settled=0;
+  }
+
+  // Spawn items periodically during idle
+  if(!gameOver&&!shooting){itemTimer--;if(itemTimer<=0){spawnItem();itemTimer=260+Math.random()*280}}
+
+  for(const b of balls) drawBall(b);
+  drawAim();
+  drawCue();
+  drawParticles();
+  drawFlash();
+  drawHints();
+
+  if(toastTimer>0){toastTimer--;if(toastTimer<=0)document.getElementById('toast').classList.remove('show')}
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
